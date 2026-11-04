@@ -8,7 +8,7 @@
 #define OPTIONAL
 #define CONST const
 
-#define EFI_SUCCESS 0ULL
+#define EFI_SUCCESS 0
 
 #define false 0
 #define true 1
@@ -88,21 +88,34 @@ typedef EFI_STATUS (EFIAPI *EFI_TEXT_CLEAR_SCREEN) (
     IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This
 );
 
+// EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL.QueryMode(): UEFI Specification, Version 2.8 section 12.4
+typedef EFI_STATUS (EFIAPI *EFI_TEXT_QUERY_MODE) (
+    IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
+    IN UINTN ModeNumber,
+    OUT UINTN *Columns,
+    OUT UINTN *Rows
+);
+
+// EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL.SetCursorPosition(): UEFI Specification, Version 2.8 section 12.4
+typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_CURSOR_POSITION) (
+    IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
+    IN UINTN Column,
+    IN UINTN Row
+);
+
 // EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL: section 12.4.1
 typedef struct EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     EFI_TEXT_RESET Reset;
     EFI_TEXT_STRING OutputString;
     //EFI_TEXT_TEST_STRING TestString;
     void *TestString;
-    //EFI_TEXT_QUERY_MODE QueryMode;
-    void *QueryMode;
+    EFI_TEXT_QUERY_MODE QueryMode;
     //EFI_TEXT_SET_MODE SetMode;
     void *setMode;
     //EFI_TEXT_SET_ATTRIBUTE SetAttribute;
     void *SetAttribute;
     EFI_TEXT_CLEAR_SCREEN ClearScreen;
-    //EFI_TEXT_SET_CURSOR_POSITION SetCursorPosition;
-    void *SetCursorPosition;
+    EFI_TEXT_SET_CURSOR_POSITION SetCursorPosition;
     //EFI_TEXT_ENABLE_CURSOR EnableCursor;
     void *EnableCursor;
     //SIMPLE_TEXT_OUTPUT_MODE *Mode    

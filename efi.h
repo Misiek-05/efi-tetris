@@ -13,6 +13,13 @@
 #define false 0
 #define true 1
 
+// EFI Scan Codes 
+#define SCAN_UP 0x01
+#define SCAN_DOWN 0x02
+#define SCAN_RIGHT 0x03
+#define SCAN_LEFT 0x04
+#define SCAN_ESC 0x17
+
 // Data types: section 2.3
 typedef uint8_t BOOLEAN;
 
@@ -56,8 +63,31 @@ typedef struct {
     UINT32 Reserved;
 } EFI_TABLE_HEADER;
 
-// EFI_SIMPLE_TEXT_INPUT_PROTOCOL: section 12.3.1
-typedef void* EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
+typedef struct EFI_SIMPLE_TEXT_INPUT_PROTOCOL EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
+
+typedef struct {
+    UINT16 ScanCode;
+    CHAR16 UnicodeChar;
+} EFI_INPUT_KEY;
+
+// EFI_SIMPLE_TEXT_INPUT_PROTOCOL: UEFI Specification, Version 2.8 section: 12.3
+typedef EFI_STATUS (EFIAPI *EFI_INPUT_RESET) (
+    IN EFI_SIMPLE_TEXT_INPUT_PROTOCOL *This,
+    IN BOOLEAN ExtendedVerification
+);
+
+// EFI_SIMPLE_TEXT_INPUT_PROTOCOL: UEFI Specification, Version 2.8 section: 12.3
+typedef EFI_STATUS (EFIAPI *EFI_INPUT_READ_KEY) (
+    IN EFI_SIMPLE_TEXT_INPUT_PROTOCOL *This,
+    OUT EFI_INPUT_KEY *Key
+);
+
+// EFI_SIMPLE_TEXT_INPUT_PROTOCOL: UEFI Specification, Version 2.8 section: 12.3
+typedef struct EFI_SIMPLE_TEXT_INPUT_PROTOCOL {
+    EFI_INPUT_RESET Reset;
+    EFI_INPUT_READ_KEY ReadKeyStroke;
+    EFI_EVENT WaitForKey;
+} EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
 
 // EFI_RUNTIME_SERVICES: section 4.5.1
 typedef void* EFI_RUNTIME_SERVICES;

@@ -19,6 +19,10 @@ typedef struct {
     INT8 y;
 } Point;
 
+#define MOVE_DOWN (Point){0, 1}
+#define MOVE_LEFT (Point){-1, 0}
+#define MOVE_RIGHT (Point){1, 0}
+
 typedef struct
 {
     Point point;
@@ -275,7 +279,7 @@ void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
         }
     }
 
-    if (!can_move_block(cells, (Point){0, 1})) {
+    if (!can_move_block(cells, MOVE_DOWN)) {
         for (int i = 0; i< 4; i++) {
             Grid *c = &board[cells[i].x][cells[i].y];
             c->in_play = false;
@@ -315,7 +319,73 @@ BOOLEAN delete_row() {
 }
 
 void rotate() {
+    Point cells[4];
+    Point rotated[4];
+    int found = 0;
 
+    for (int i = 0; i < width; i++) {
+        for (int j = 0; j < height; j++) {
+            if (board[i][j].in_play && found < 4) {
+                cells[found].x = i;
+                cells[found].y = j;
+                found++;
+            }
+        }
+    }
+
+    if (found != 4) return;
+
+    int min_x = cells[0].x, max_x = cells[0].x;
+    int min_y = cells[0].y, max_y = cells[0].y;
+    for (int i = 1; i < 4; i++) {
+        if (cells[i].x < min_x) min_x = cells[i].x;
+        if (cells[i].x > max_x) max_x = cells[i].x;
+        if (cells[i].y < min_y) min_y = cells[i].y;
+        if (cells[i].y > max_y) max_y = cells[i].y;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        rotated[i].x = min_x + (max_y - min_y) - (cells[i].y - min_y);
+        rotated[i].y = min_y + (cells[i].x - min_x);
+
+        if (rotated[i].x < 0 || rotated[i].x >= width ||
+            rotated[i].y < 0 || rotated[i].y >= height) return;
+        Grid target = board[rotated[i].x][rotated[i].y];
+        if (target.is_border || (target.is_block && !target.in_play)) return;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        board[cells[i].x][cells[i].y].sign = ' ';
+        board[cells[i].x][cells[i].y].is_block = false;
+        board[cells[i].x][cells[i].y].in_play = false;
+    }
+    for (int i = 0; i < 4; i++) {
+        Grid *cell = &board[rotated[i].x][rotated[i].y];
+        cell->sign = block_sign;
+        cell->is_block = true;
+        cell->in_play = true;
+    }
+
+}
+
+void hard_drop() {
+    while (1) {
+        Point cells[4];
+        int found = 0;
+
+        for (int i = 0; i < width && found < 4; i++) {
+            for (int j = 0; j < height && found < 4; j++) {
+                if (board[i][j].in_play) {
+                    cells[found].x = i;
+                    cells[found].y = j;
+                    found++;
+                }
+            }
+        }
+
+        if (found != 4 || !can_move_block(cells, MOVE_DOWN)) break;
+        move_block(MOVE_DOWN);
+    }
 }
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
@@ -330,7 +400,6 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
     spawn_block(SystemTable);    
     start_draw_board(SystemTable);
 
-
     UINT8 tick = 0;
     BOOLEAN redraw = false;
 
@@ -340,10 +409,11 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
     
         if (key_status == EFI_SUCCESS) {
             if(key.ScanCode == SCAN_ESC) { return EFI_SUCCESS; }
-            else if (key.ScanCode == SCAN_LEFT || key.UnicodeChar == u'a') { move_block((Point){-1, 0}); }
-            else if (key.ScanCode == SCAN_RIGHT || key.UnicodeChar == u'd') { move_block((Point){1, 0}); }
-            else if (key.ScanCode == SCAN_DOWN || key.UnicodeChar == u's') { move_block((Point){0, 1}); }
-            else if (key.ScanCode == u'r') rotate();
+            else if (key.ScanCode == SCAN_LEFT || key.UnicodeChar == u'a') { move_block(MOVE_LEFT); }
+            else if (key.ScanCode == SCAN_RIGHT || key.UnicodeChar == u'd') { move_block(MOVE_RIGHT); }
+            else if (key.ScanCode == SCAN_DOWN || key.UnicodeChar == u's') { move_block(MOVE_DOWN); }
+            else if (key.UnicodeChar == u'r') rotate();
+            else if (key.UnicodeChar == u' ') hard_drop();
             redraw = true;
         }
         
@@ -362,6 +432,5 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
 
         SystemTable->BootServices->Stall(10000);
     }
-
 
 }

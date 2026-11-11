@@ -20,6 +20,8 @@
 #define SCAN_LEFT 0x04
 #define SCAN_ESC 0x17
 
+const unsigned char block_sign = 'X';
+
 // Data types: section 2.3
 typedef uint8_t BOOLEAN;
 
@@ -63,6 +65,32 @@ typedef struct {
     UINT32 Reserved;
 } EFI_TABLE_HEADER;
 
+typedef struct {
+    UINT16 Year; // 1900 – 9999
+    UINT8 Month; // 1 – 12
+    UINT8 Day; // 1 – 31
+    UINT8 Hour; // 0 – 23
+    UINT8 Minute; // 0 – 59
+    UINT8 Second; // 0 – 59
+    UINT8 Pad1;
+    UINT32 Nanosecond; // 0 – 999,999,999
+    INT16 TimeZone; // -1440 to 1440 or 2047
+    UINT8 Daylight;
+    UINT8 Pad2;
+} EFI_TIME;
+
+typedef struct {
+    UINT32  Resolution; // w Hz, np. 1 = rozdzielczość 1 s
+    UINT32  Accuracy;   // w częściach na milion
+    BOOLEAN SetsToZero;
+} EFI_TIME_CAPABILITIES;
+
+// EFI_SIMPLE_TEXT_INPUT_PROTOCOL: UEFI Specification, Version 2.8 section: 8.3 GetTime
+typedef EFI_STATUS (EFIAPI *EFI_GET_TIME) (
+    OUT EFI_TIME *Time,
+    OUT EFI_TIME_CAPABILITIES *Capabilities OPTIONAL
+);
+
 typedef struct EFI_SIMPLE_TEXT_INPUT_PROTOCOL EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
 
 typedef struct {
@@ -90,10 +118,109 @@ typedef struct EFI_SIMPLE_TEXT_INPUT_PROTOCOL {
 } EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
 
 // EFI_RUNTIME_SERVICES: section 4.5.1
-typedef void* EFI_RUNTIME_SERVICES;
+typedef struct {
+    EFI_TABLE_HEADER Hdr;
+    EFI_GET_TIME GetTime;
+    void *SetTime;
+    void *GetWakeupTime;
+    void *SetWakeupTime;
+    void *SetVirtualAddressMap;
+    void *ConvertPointer;
+    void *GetVariable;
+    void *GetNextVariableName;
+    void *SetVariable;
+    void *GetNextHighMonotonicCount;
+    void *ResetSystem;
+    void *UpdateCapsule;
+    void *QueryCapsuleCapabilities;
+    void *QueryVariableInfo;
+} EFI_RUNTIME_SERVICES;
 
 // EFI_BOOT_SERVICES: section 4.4.1
-typedef void*  EFI_BOOT_SERVICES;
+typedef EFI_STATUS (EFIAPI *EFI_STALL) (
+    IN UINTN Microseconds
+);
+
+// EFI_BOOT_SERVICES: section 4.4.1
+typedef struct {
+    EFI_TABLE_HEADER Hdr;
+    //
+    // Task Priority Services
+    //
+    void* RaiseTPL; // EFI 1.0+
+    void* RestoreTPL; // EFI 1.0+
+    //
+    // Memory Services
+    //
+    void* AllocatePages; // EFI 1.0+
+    void* FreePages; // EFI 1.0+
+    void* GetMemoryMap; // EFI 1.0+
+    void* AllocatePool; // EFI 1.0+
+    void* FreePool; // EFI 1.0+
+    //
+    // Event & Timer Services
+    //
+    void* CreateEvent; // EFI 1.0+
+    void* SetTimer; // EFI 1.0+
+    void* WaitForEvent; // EFI 1.0+
+    void* SignalEvent; // EFI 1.0+
+    void* CloseEvent; // EFI 1.0+
+    void* CheckEvent; // EFI 1.0+
+    //
+    // Protocol Handler Services
+    //
+    void* InstallProtocolInterface; // EFI 1.0+
+    void* ReinstallProtocolInterface; // EFI 1.0+
+    void* UninstallProtocolInterface; // EFI 1.0+
+    void* HandleProtocol; // EFI 1.0+
+    VOID* Reserved; // EFI 1.0+
+    void* RegisterProtocolNotify; // EFI 1.0+
+    void* LocateHandle; // EFI 1.0+
+    void* LocateDevicePath; // EFI 1.0+
+    void* InstallConfigurationTable; // EFI 1.0+
+    //
+    // Image Services
+    //
+    void* LoadImage; // EFI 1.0+
+    void* StartImage; // EFI 1.0+
+    void* Exit; // EFI 1.0+
+    void* UnloadImage; // EFI 1.0+
+    void* ExitBootServices; // EFI 1.0+
+    //
+    // Miscellaneous Services
+    //
+    void* GetNextMonotonicCount; // EFI 1.0+
+    EFI_STALL Stall; // EFI 1.0+
+    void* SetWatchdogTimer; // EFI 1.0+
+    //
+    // DriverSupport Services
+    //
+    void* ConnectController; // EFI 1.1
+    void* DisconnectController;// EFI 1.1+
+    //
+    // Open and Close Protocol Services
+    //
+    void* OpenProtocol; // EFI 1.1+
+    void* CloseProtocol; // EFI 1.1+
+    void* OpenProtocolInformation; // EFI 1.1+
+    //
+    // Library Services
+    //
+    void* ProtocolsPerHandle; // EFI 1.1+
+    void* LocateHandleBuffer; // EFI 1.1+
+    void* LocateProtocol; // EFI 1.1+
+    void* InstallMultipleProtocolInterfaces; // EFI 1.1+
+    void* UninstallMultipleProtocolInterfaces; // EFI 1.1+
+    //
+    // 32-bit CRC Services
+    //
+    void* CalculateCrc32; // EFI 1.1+
+    //
+    // Miscellaneous Services
+    //
+    void* CopyMem; // EFI 1.1+
+    void* SetMem; // EFI 1.1+
+} EFI_BOOT_SERVICES;
 
 // EFI_CONFIGURATION_TABLE: section 4.6.1
 typedef void* EFI_CONFIGURATION_TABLE;

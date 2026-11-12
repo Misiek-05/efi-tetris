@@ -10,6 +10,8 @@ INT8 height = 22;
 INT8 width = 12;
 
 UINT8 ticks_diff = 50; 
+BOOLEAN lost = false;
+
 
 // points
 UINT32 points = 0;
@@ -128,100 +130,19 @@ void move_block(Point delta) {
     }
 }
 
-//  X
-//  X
-//  X
-//  X
-void spawn_block_hero() {
-    Grid tmp1 = {{left_border + 6, 0}, false, true, true, block_sign};
-    board[6][0] = tmp1;
-    Grid tmp2 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp2;
-    Grid tmp3 = {{left_border + 6, 2}, false, true, true, block_sign};
-    board[6][2] = tmp3;
-    Grid tmp4 = {{left_border + 6, 3}, false, true, true, block_sign};
-    board[6][3] = tmp4;
+void can_put(Point cells[4]) {
+    for(int i=0; i<4; i++) {
+        if(board[cells[i].x][cells[i].y].is_block)
+            lost = true;
+    }
 }
 
-// X
-// X
-// XX
-void spawn_block_orange_ricky() {
-    Grid tmp1 = {{left_border + 6, 0}, false, true, true, block_sign};
-    board[6][0] = tmp1;
-    Grid tmp2 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp2;
-    Grid tmp3 = {{left_border + 6, 2}, false, true, true, block_sign};
-    board[6][2] = tmp3;
-    Grid tmp4 = {{left_border + 7, 2}, false, true, true, block_sign};
-    board[7][2] = tmp4;
-}
-
-//  X
-//  X
-// XX
-void spawn_block_blue_ricky() {
-    Grid tmp1 = {{left_border + 7, 0}, false, true, true, block_sign};
-    board[7][0] = tmp1;
-    Grid tmp2 = {{left_border + 7, 1}, false, true, true, block_sign};
-    board[7][1] = tmp2;
-    Grid tmp3 = {{left_border + 7, 2}, false, true, true, block_sign};
-    board[7][2] = tmp3;
-    Grid tmp4 = {{left_border + 6, 2}, false, true, true, block_sign};
-    board[6][2] = tmp4;
-}
-
-//  XX
-// XX
-void spawn_block_rhode_island() {
-    Grid tmp1 = {{left_border + 6, 0}, false, true, true, block_sign};
-    board[6][0] = tmp1;
-    Grid tmp2 = {{left_border + 7, 0}, false, true, true, block_sign};
-    board[7][0] = tmp2;
-    Grid tmp3 = {{left_border + 5, 1}, false, true, true, block_sign};
-    board[5][1] = tmp3;
-    Grid tmp4 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp4;
-}
-
-// XX
-//  XX
-void spawn_block_cleveland() {
-    Grid tmp1 = {{left_border + 5, 0}, false, true, true, block_sign};
-    board[5][0] = tmp1;
-    Grid tmp2 = {{left_border + 6, 0}, false, true, true, block_sign};
-    board[6][0] = tmp2;
-    Grid tmp3 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp3;
-    Grid tmp4 = {{left_border + 7, 1}, false, true, true, block_sign};
-    board[7][1] = tmp4;
-}
-
-
-//  X
-// XXX
-void spawn_block_teewee() {
-    Grid tmp2 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp2;
-    Grid tmp3 = {{left_border + 7, 0}, false, true, true, block_sign};
-    board[7][0] = tmp3;
-    Grid tmp4 = {{left_border + 7, 1}, false, true, true, block_sign};
-    board[7][1] = tmp4;
-    Grid tmp1 = {{left_border + 7, 2}, false, true, true, block_sign};
-    board[7][2] = tmp1;
-}
-
-// XX
-// XX 
-void spawn_block_smashboy() {
-    Grid tmp1 = {{left_border + 6, 0}, false, true, true, block_sign};
-    board[6][0] = tmp1;
-    Grid tmp2 = {{left_border + 6, 1}, false, true, true, block_sign};
-    board[6][1] = tmp2;
-    Grid tmp3 = {{left_border + 7, 0}, false, true, true, block_sign};
-    board[7][0] = tmp3;
-    Grid tmp4 = {{left_border + 7, 1}, false, true, true, block_sign};
-    board[7][1] = tmp4;
+void spawn_block(Point cells[4]) {
+    can_put(cells);
+    for (int i = 0; i < 4; i++) {
+        Grid cell = {{left_border + cells[i].x, cells[i].y}, false, true, true, block_sign};
+        board[cells[i].x][cells[i].y] = cell;
+    }
 }
 
 UINT32 seed = 123456789;
@@ -231,7 +152,7 @@ UINT32 rand() {
     return (seed / 65536) % 32768;
 }
 
-void spawn_block(EFI_SYSTEM_TABLE *SystemTable) {
+void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
     EFI_TIME efi_time;
     EFI_STATUS efi_time_st = SystemTable->RuntimeServices->GetTime(&efi_time, 0);
     UINT8 block = 0;
@@ -240,29 +161,45 @@ void spawn_block(EFI_SYSTEM_TABLE *SystemTable) {
         block = (rand() + efi_time.Second) % 7;
     }   
     
+    Point cells[4];
     switch (block) {
     case 0:
-        spawn_block_smashboy(); 
+        // Wywołuje blok Smashboy.
+        cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
+        cells[2] = (Point){7, 0}; cells[3] = (Point){7, 1};
         break;
     case 1:
-        spawn_block_teewee(); 
+        // Wywołuje blok Teewee.
+        cells[0] = (Point){6, 1}; cells[1] = (Point){7, 0};
+        cells[2] = (Point){7, 1}; cells[3] = (Point){7, 2};
         break;
     case 2:
-        spawn_block_hero(); 
+        // Wywołuje blok Hero.
+        cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
+        cells[2] = (Point){6, 2}; cells[3] = (Point){6, 3};
         break;
     case 3:
-        spawn_block_orange_ricky(); 
+        // Wywołuje blok Orange Ricky.
+        cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
+        cells[2] = (Point){6, 2}; cells[3] = (Point){7, 2};
         break;
     case 4:
-        spawn_block_blue_ricky(); 
+        // Wywołuje blok Blue Ricky.
+        cells[0] = (Point){7, 0}; cells[1] = (Point){7, 1};
+        cells[2] = (Point){7, 2}; cells[3] = (Point){6, 2};
         break;
     case 5:
-        spawn_block_rhode_island(); 
+        // Wywołuje blok Rhode Island.
+        cells[0] = (Point){6, 0}; cells[1] = (Point){7, 0};
+        cells[2] = (Point){5, 1}; cells[3] = (Point){6, 1};
         break;
     case 6:
-        spawn_block_cleveland(); 
+        // Wywołuje blok Cleveland.
+        cells[0] = (Point){5, 0}; cells[1] = (Point){6, 0};
+        cells[2] = (Point){6, 1}; cells[3] = (Point){7, 1};
         break;
     }
+    spawn_block(cells);
 }
 
 void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
@@ -284,7 +221,7 @@ void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
             Grid *c = &board[cells[i].x][cells[i].y];
             c->in_play = false;
         }
-        spawn_block(SystemTable);
+        spawn_random_block(SystemTable);
     }
 }
 
@@ -388,27 +325,16 @@ void hard_drop() {
     }
 }
 
-EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
-    (void)ImageHandle;
-    SystemTable->ConOut->Reset(SystemTable->ConOut, false);
-    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
-
-    SystemTable->ConOut->QueryMode(SystemTable->ConOut, 0, &colums, &rows);
-    set_board_border();
-    set_board();
-
-    spawn_block(SystemTable);    
-    start_draw_board(SystemTable);
-
+INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
     UINT8 tick = 0;
     BOOLEAN redraw = false;
 
-    while (1) {
+    while (!lost) {
         EFI_INPUT_KEY key;
         EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
     
         if (key_status == EFI_SUCCESS) {
-            if(key.ScanCode == SCAN_ESC) { return EFI_SUCCESS; }
+            if(key.ScanCode == SCAN_ESC) { return GAME_EXIT; }
             else if (key.ScanCode == SCAN_LEFT || key.UnicodeChar == u'a') { move_block(MOVE_LEFT); }
             else if (key.ScanCode == SCAN_RIGHT || key.UnicodeChar == u'd') { move_block(MOVE_RIGHT); }
             else if (key.ScanCode == SCAN_DOWN || key.UnicodeChar == u's') { move_block(MOVE_DOWN); }
@@ -433,4 +359,55 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
         SystemTable->BootServices->Stall(10000);
     }
 
+    return GAME_ENDED;
+}
+
+void new_game(EFI_SYSTEM_TABLE *SystemTable) {
+    set_board_border();
+    set_board();
+
+    spawn_random_block(SystemTable);    
+    start_draw_board(SystemTable);
+
+    lost = false;
+    points = 0;
+    ticks_diff = 50;
+}
+
+EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
+    (void)ImageHandle;
+    SystemTable->ConOut->Reset(SystemTable->ConOut, false);
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+
+    SystemTable->ConOut->QueryMode(SystemTable->ConOut, 0, &colums, &rows);
+
+    new_game(SystemTable);
+
+    BOOLEAN leave = false;
+
+    while (!leave) {
+        UINT8 result_of_game = game_loop(SystemTable);
+
+        switch (result_of_game)
+        {
+        case GAME_ENDED:
+            {
+                BOOLEAN succes_input = false;
+                while (!succes_input) {
+                    EFI_INPUT_KEY key;
+                    EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
+
+                    if (key_status == EFI_SUCCESS) {
+                        if(key.ScanCode == SCAN_ESC) { leave = true; succes_input = true; }
+                        else if (key.UnicodeChar == u'n') { new_game(SystemTable); succes_input = true; }
+                    }
+                }
+            }
+            break;
+        case GAME_EXIT:
+            leave = true;
+            break;
+        }
+    }
+    return EFI_SUCCESS;
 }

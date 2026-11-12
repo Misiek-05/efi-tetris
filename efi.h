@@ -10,6 +10,10 @@
 
 #define EFI_SUCCESS 0
 
+// Game Sates
+#define GAME_ENDED 0
+#define GAME_EXIT 1
+
 #define false 0
 #define true 1
 

@@ -9,12 +9,17 @@ INT8 left_border;
 INT8 height = 22;
 INT8 width = 12;
 
-UINT8 ticks_diff = 50; 
+UINT8 ticks_diff = 80; 
 BOOLEAN lost = false;
 
-
 // points
-UINT32 points = 0;
+UINT32 points = 12345;
+UINT8 lvl = 1;
+
+#define ROW_DELETE_POINTS 100
+#define HARD_DROP_POINTS 5
+#define MOVE_DOWN_POINTS 1
+
 
 typedef struct {
     INT8 x;
@@ -94,7 +99,7 @@ BOOLEAN can_move_block(Point cells[4], Point delta) {
     for (int i = 0; i < 4; i++) {
         Grid cell = board[cells[i].x + delta.x][cells[i].y + delta.y];
         if (cell.is_border || (cell.is_block && !cell.in_play)) {
-            return false;   // ściana albo już leżący klocek
+            return false;  
         }
     }
     return true;
@@ -225,8 +230,13 @@ void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
     }
 }
 
+void give_points(UINT16 amount) {
+    points = points + amount * lvl;
+}
+
 BOOLEAN delete_row() {
     BOOLEAN removed = false;
+    int combo = 1;
 
     for (int z = height - 2; z >= 0; z--) {
         int found = 0;
@@ -250,7 +260,9 @@ BOOLEAN delete_row() {
         }
 
         removed = true;
-        z++;   
+        z++; 
+        give_points(ROW_DELETE_POINTS * combo);
+        combo *= 2;  
     }
     return removed;
 }
@@ -322,7 +334,50 @@ void hard_drop() {
 
         if (found != 4 || !can_move_block(cells, MOVE_DOWN)) break;
         move_block(MOVE_DOWN);
+        give_points(HARD_DROP_POINTS); 
     }
+}
+
+void print_lvl(EFI_SYSTEM_TABLE *SystemTable) {
+    CHAR16 str[9] = { 'l', 'e', 'v', 'e', 'l', ':', ' ', ' ', 0};
+    str[7] = lvl + 48;
+    
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 3);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
+}
+
+void change_level() {
+    if ((float)lvl * 5000.0 < (float)points && lvl < 9) {
+        lvl += 1;
+        ticks_diff -= 7;
+    }
+}
+
+void print_points(EFI_SYSTEM_TABLE *SystemTable) {
+    CHAR16 str_to_print[20] = {'P','o','i','n','t','s',':',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '};
+    CHAR16 points_in_str[12] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
+
+    int tmp_points = points;
+    int idx = 11;
+
+    if(tmp_points == 0) {
+        points_in_str[11] = '0';
+    }
+
+    while (tmp_points > 0) {
+        int sign = tmp_points % 10;
+        points_in_str[idx] = sign + 48;
+        
+        idx --;
+        tmp_points /= 10;
+    }
+
+    for (int i = 8; idx<12; i++, idx++) {
+        str_to_print[i] = points_in_str[idx];
+    }
+
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 2);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, str_to_print);
 }
 
 INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
@@ -337,7 +392,7 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
             if(key.ScanCode == SCAN_ESC) { return GAME_EXIT; }
             else if (key.ScanCode == SCAN_LEFT || key.UnicodeChar == u'a') { move_block(MOVE_LEFT); }
             else if (key.ScanCode == SCAN_RIGHT || key.UnicodeChar == u'd') { move_block(MOVE_RIGHT); }
-            else if (key.ScanCode == SCAN_DOWN || key.UnicodeChar == u's') { move_block(MOVE_DOWN); }
+            else if (key.ScanCode == SCAN_DOWN || key.UnicodeChar == u's') { move_block(MOVE_DOWN); give_points(MOVE_DOWN_POINTS); }
             else if (key.UnicodeChar == u'r') rotate();
             else if (key.UnicodeChar == u' ') hard_drop();
             redraw = true;
@@ -353,6 +408,9 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
             draw_board(SystemTable);
             can_go_down(SystemTable);        
             while (delete_row());
+            print_points(SystemTable);
+            change_level();
+            print_lvl(SystemTable);
             redraw = false;
         }
 

@@ -33,6 +33,7 @@ typedef struct {
 typedef struct
 {
     Point point;
+    UINTN color;
     BOOLEAN is_border;
     BOOLEAN is_block;
     BOOLEAN in_play;
@@ -48,10 +49,12 @@ void draw_board(EFI_SYSTEM_TABLE *SystemTable)
     for (int i = 1; i < width - 1; i++) {
         for (int j = 0; j < height - 1; j++) {
             str[0] = board[i][j].sign;
+            SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
             SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
         }
     }
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
 }
 
 void start_draw_board(EFI_SYSTEM_TABLE *SystemTable)
@@ -60,10 +63,12 @@ void start_draw_board(EFI_SYSTEM_TABLE *SystemTable)
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
             str[0] = board[i][j].sign;
+            SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
             SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
         }
     }
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
 }
 
 void set_board_border() {
@@ -73,12 +78,8 @@ void set_board_border() {
 void set_board() {
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
-            board[i][j].sign = ' ';
-            board[i][j].point.x = left_border + i;
-            board[i][j].point.y = j;
-            board[i][j].is_border = false;
-            board[i][j].is_block = false;
-            board[i][j].in_play = false;
+            Grid grid = {{left_border + i, j}, 0x0F, false, false, false, ' '};
+            board[i][j] = grid;
         }
     }
 
@@ -121,17 +122,20 @@ void move_block(Point delta) {
 
     if (found != 4 || !can_move_block(cells, delta)) return;
 
+    UINTN color = board[cells[0].x][cells[0].y].color;
     for (int k = 0; k < 4; k++) {
         board[cells[k].x][cells[k].y].sign = ' ';
         board[cells[k].x][cells[k].y].is_block = false;
         board[cells[k].x][cells[k].y].in_play = false;
+        board[cells[k].x][cells[k].y].color = 0x0F;
     }
-
+     
     for (int k = 0; k < 4; k++) {
         Grid *c = &board[cells[k].x + delta.x][cells[k].y + delta.y];
         c->sign = block_sign;
         c->is_block = true;
         c->in_play = true;
+        c->color = color;
     }
 }
 
@@ -145,7 +149,7 @@ void can_put(Point cells[4]) {
 void spawn_block(Point cells[4]) {
     can_put(cells);
     for (int i = 0; i < 4; i++) {
-        Grid cell = {{left_border + cells[i].x, cells[i].y}, false, true, true, block_sign};
+        Grid cell = {{left_border + cells[i].x, cells[i].y}, 0x11 ,false, true, true, block_sign};
         board[cells[i].x][cells[i].y] = cell;
     }
 }
@@ -250,6 +254,7 @@ BOOLEAN delete_row() {
                 board[i][r].sign     = board[i][r - 1].sign;
                 board[i][r].is_block = board[i][r - 1].is_block;
                 board[i][r].in_play  = board[i][r - 1].in_play;
+                board[i][r].color    = board[i][r - 1].color;
             }
         }
 
@@ -257,6 +262,7 @@ BOOLEAN delete_row() {
             board[i][0].sign = ' ';
             board[i][0].is_block = false;
             board[i][0].in_play = false;
+            board[i][0].color = 0x0F;
         }
 
         removed = true;
@@ -284,6 +290,7 @@ void rotate() {
 
     if (found != 4) return;
 
+    UINTN color = board[cells[0].x][cells[0].y].color;
     int min_x = cells[0].x, max_x = cells[0].x;
     int min_y = cells[0].y, max_y = cells[0].y;
     for (int i = 1; i < 4; i++) {
@@ -307,12 +314,14 @@ void rotate() {
         board[cells[i].x][cells[i].y].sign = ' ';
         board[cells[i].x][cells[i].y].is_block = false;
         board[cells[i].x][cells[i].y].in_play = false;
+        board[cells[i].x][cells[i].y].color = 0x0F;
     }
     for (int i = 0; i < 4; i++) {
         Grid *cell = &board[rotated[i].x][rotated[i].y];
         cell->sign = block_sign;
         cell->is_block = true;
         cell->in_play = true;
+        cell->color = color;
     }
 
 }
@@ -342,6 +351,7 @@ void print_lvl(EFI_SYSTEM_TABLE *SystemTable) {
     CHAR16 str[9] = { 'l', 'e', 'v', 'e', 'l', ':', ' ', ' ', 0};
     str[7] = lvl + 48;
     
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
     SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 3);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
 }
@@ -354,7 +364,7 @@ void change_level() {
 }
 
 void print_points(EFI_SYSTEM_TABLE *SystemTable) {
-    CHAR16 str_to_print[20] = {'P','o','i','n','t','s',':',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '};
+    CHAR16 str_to_print[21] = {'P','o','i','n','t','s',':',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ', 0};
     CHAR16 points_in_str[12] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
 
     int tmp_points = points;
@@ -376,6 +386,7 @@ void print_points(EFI_SYSTEM_TABLE *SystemTable) {
         str_to_print[i] = points_in_str[idx];
     }
 
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
     SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 2);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, str_to_print);
 }

@@ -264,6 +264,11 @@ typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_CURSOR_POSITION) (
     IN UINTN Row
 );
 
+typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_ATTRIBUTE) (
+    IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
+    IN UINTN Attribute
+);
+
 // EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL: section 12.4.1
 typedef struct EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     EFI_TEXT_RESET Reset;
@@ -273,8 +278,7 @@ typedef struct EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     EFI_TEXT_QUERY_MODE QueryMode;
     //EFI_TEXT_SET_MODE SetMode;
     void *setMode;
-    //EFI_TEXT_SET_ATTRIBUTE SetAttribute;
-    void *SetAttribute;
+    EFI_TEXT_SET_ATTRIBUTE SetAttribute;
     EFI_TEXT_CLEAR_SCREEN ClearScreen;
     EFI_TEXT_SET_CURSOR_POSITION SetCursorPosition;
     //EFI_TEXT_ENABLE_CURSOR EnableCursor;

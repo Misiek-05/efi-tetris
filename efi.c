@@ -127,7 +127,7 @@ void move_block(Point delta) {
         board[cells[k].x][cells[k].y].sign = ' ';
         board[cells[k].x][cells[k].y].is_block = false;
         board[cells[k].x][cells[k].y].in_play = false;
-        board[cells[k].x][cells[k].y].color = 0x0F;
+        board[cells[k].x][cells[k].y].color = EFI_WHITE;
     }
      
     for (int k = 0; k < 4; k++) {
@@ -146,10 +146,10 @@ void can_put(Point cells[4]) {
     }
 }
 
-void spawn_block(Point cells[4]) {
+void spawn_block(Point cells[4], UINTN color) {
     can_put(cells);
     for (int i = 0; i < 4; i++) {
-        Grid cell = {{left_border + cells[i].x, cells[i].y}, 0x11 ,false, true, true, block_sign};
+        Grid cell = {{left_border + cells[i].x, cells[i].y}, color ,false, true, true, block_sign};
         board[cells[i].x][cells[i].y] = cell;
     }
 }
@@ -171,44 +171,53 @@ void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
     }   
     
     Point cells[4];
+    UINTN color;
+
     switch (block) {
     case 0:
-        // Wywołuje blok Smashboy.
+        // Smashboy.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){7, 0}; cells[3] = (Point){7, 1};
+        color = EFI_YELLOW;
         break;
     case 1:
-        // Wywołuje blok Teewee.
+        // Teewee.
         cells[0] = (Point){6, 1}; cells[1] = (Point){7, 0};
         cells[2] = (Point){7, 1}; cells[3] = (Point){7, 2};
+        color = EFI_MAGENTA;
         break;
     case 2:
-        // Wywołuje blok Hero.
+        // Hero.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){6, 3};
+        color = EFI_LIGHTCYAN;
         break;
     case 3:
-        // Wywołuje blok Orange Ricky.
+        // Orange Ricky.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){7, 2};
+        color = EFI_BRIGHT;
         break;
     case 4:
-        // Wywołuje blok Blue Ricky.
+        // Blue Ricky.
         cells[0] = (Point){7, 0}; cells[1] = (Point){7, 1};
         cells[2] = (Point){7, 2}; cells[3] = (Point){6, 2};
+        color = EFI_BLUE;
         break;
     case 5:
-        // Wywołuje blok Rhode Island.
+        // Rhode Island.
         cells[0] = (Point){6, 0}; cells[1] = (Point){7, 0};
         cells[2] = (Point){5, 1}; cells[3] = (Point){6, 1};
+        color = EFI_LIGHTGREEN;
         break;
     case 6:
-        // Wywołuje blok Cleveland.
+        // Cleveland.
         cells[0] = (Point){5, 0}; cells[1] = (Point){6, 0};
         cells[2] = (Point){6, 1}; cells[3] = (Point){7, 1};
+        color = EFI_RED;
         break;
     }
-    spawn_block(cells);
+    spawn_block(cells, color);
 }
 
 void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
@@ -262,7 +271,7 @@ BOOLEAN delete_row() {
             board[i][0].sign = ' ';
             board[i][0].is_block = false;
             board[i][0].in_play = false;
-            board[i][0].color = 0x0F;
+            board[i][0].color = EFI_WHITE;
         }
 
         removed = true;
@@ -431,7 +440,15 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
     return GAME_ENDED;
 }
 
+void game_over_screen(EFI_SYSTEM_TABLE *SystemTable) {
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, colums / 2, rows / 2);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"New game?");
+}
+
 void new_game(EFI_SYSTEM_TABLE *SystemTable) {
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+
     set_board_border();
     set_board();
 
@@ -456,6 +473,7 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
 
     while (!leave) {
         UINT8 result_of_game = game_loop(SystemTable);
+        game_over_screen(SystemTable);
 
         switch (result_of_game)
         {

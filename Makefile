@@ -13,7 +13,7 @@ LDFLAGS  = -Wl,--subsystem,10 -e efi_main
 
 all: $(TARGET)
 
-$(TARGET): efi.c efi.h
+$(TARGET): efi.c efi.h letter.h
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(TARGET) efi.c
 
 $(ESP)/EFI/BOOT/$(TARGET): $(TARGET)

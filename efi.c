@@ -1,4 +1,5 @@
 #include "efi.h"
+#include "letter.h"
 
 // global variables
 UINTN colums; // x
@@ -29,6 +30,7 @@ typedef struct {
 #define MOVE_DOWN (Point){0, 1}
 #define MOVE_LEFT (Point){-1, 0}
 #define MOVE_RIGHT (Point){1, 0}
+
 
 typedef struct
 {
@@ -356,12 +358,12 @@ void hard_drop() {
     }
 }
 
-void print_lvl(EFI_SYSTEM_TABLE *SystemTable) {
+void print_lvl(EFI_SYSTEM_TABLE *SystemTable, UINT8 x, UINT8 y) {
     CHAR16 str[9] = { 'l', 'e', 'v', 'e', 'l', ':', ' ', ' ', 0};
     str[7] = lvl + 48;
     
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
-    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 3);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, x, y);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
 }
 
@@ -372,7 +374,7 @@ void change_level() {
     }
 }
 
-void print_points(EFI_SYSTEM_TABLE *SystemTable) {
+void print_points(EFI_SYSTEM_TABLE *SystemTable, UINT8 x, UINT8 y) {
     CHAR16 str_to_print[21] = {'P','o','i','n','t','s',':',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ', 0};
     CHAR16 points_in_str[12] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
 
@@ -396,7 +398,7 @@ void print_points(EFI_SYSTEM_TABLE *SystemTable) {
     }
 
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
-    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, left_border + 20, 2);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, x, y);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, str_to_print);
 }
 
@@ -428,9 +430,9 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
             draw_board(SystemTable);
             can_go_down(SystemTable);        
             while (delete_row());
-            print_points(SystemTable);
+            print_points(SystemTable, left_border + 20, 2);
             change_level();
-            print_lvl(SystemTable);
+            print_lvl(SystemTable, left_border + 20, 3);
             redraw = false;
         }
 
@@ -442,9 +444,21 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
 
 void game_over_screen(EFI_SYSTEM_TABLE *SystemTable) {
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
-    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, colums / 2, rows / 2);
-    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"New game?");
+    UINT8 col = colums / 2 - 8;
+    UINT8 row = rows / 2 - 4;
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row - 2);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"GAME OVER");
+    
+    print_points(SystemTable, col, row);
+    print_lvl(SystemTable, col, row + 1);
+
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col,  row + 3);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"New game? - click 'n'");
+
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row + 4);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Go to Menu? - click 'esc'");
 }
+
 
 void new_game(EFI_SYSTEM_TABLE *SystemTable) {
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
@@ -460,13 +474,7 @@ void new_game(EFI_SYSTEM_TABLE *SystemTable) {
     ticks_diff = 50;
 }
 
-EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
-    (void)ImageHandle;
-    SystemTable->ConOut->Reset(SystemTable->ConOut, false);
-    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
-
-    SystemTable->ConOut->QueryMode(SystemTable->ConOut, 0, &colums, &rows);
-
+void game_screen(EFI_SYSTEM_TABLE * SystemTable) {
     new_game(SystemTable);
 
     BOOLEAN leave = false;
@@ -485,7 +493,7 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
                     EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
 
                     if (key_status == EFI_SUCCESS) {
-                        if(key.ScanCode == SCAN_ESC) { leave = true; succes_input = true; }
+                        if (key.ScanCode == SCAN_ESC) { leave = true; succes_input = true; }
                         else if (key.UnicodeChar == u'n') { new_game(SystemTable); succes_input = true; }
                     }
                 }
@@ -496,5 +504,91 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
             break;
         }
     }
+}
+
+void draw_letter(EFI_SYSTEM_TABLE *SystemTable, UINTN x, UINTN y, const CHAR16 letter[5][5], UINTN color) {
+    CHAR16 str[2] = { ' ', 0 };
+    for (int i = 0; i < 5; i++) {
+       for (int j = 0; j < 5; j++) {
+            if (letter[i][j] == 'X') {
+                SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, x + j, y + i);
+                SystemTable->ConOut->SetAttribute(SystemTable->ConOut, color);
+                SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
+            }
+        } 
+    }
+
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+}
+
+
+void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+
+    UINTN current_col = colums / 2 - 18;
+    UINTN current_row = rows / 2 - 10;
+
+    draw_letter(SystemTable, current_col, current_row, letter_T, EFI_BACKGROUND_RED);
+    draw_letter(SystemTable, current_col + 6, current_row, letter_E, EFI_BACKGROUND_BROWN);
+    draw_letter(SystemTable, current_col + 12, current_row, letter_T, EFI_BACKGROUND_CYAN);
+    draw_letter(SystemTable, current_col + 18, current_row, letter_R, EFI_BACKGROUND_GREEN);
+    draw_letter(SystemTable, current_col + 24, current_row, letter_I, EFI_BACKGROUND_BLUE);
+    draw_letter(SystemTable, current_col + 30, current_row, letter_S, EFI_BACKGROUND_MAGENTA);
+
+    // static const CHAR16 letters[6][5][6] = {
+    //     {u"11111", u"00100", u"00100", u"00100", u"00100"}, // T
+    //     {u"11111", u"10000", u"11110", u"10000", u"11111"}, // E
+    //     {u"10001", u"10001", u"10101", u"11011", u"10001"}, // T
+    //     {u"11110", u"10001", u"11110", u"10100", u"10010"}, // R
+    //     {u"01110", u"10001", u"10001", u"10001", u"01110"}, // I
+    //     {u"10001", u"11001", u"10101", u"10011", u"10001"}  // S
+    // };
+
+    // static const UINTN colors[6] = {
+    //     EFI_BACKGROUND_RED, EFI_BACKGROUND_GREEN, EFI_BACKGROUND_BLUE,
+    //     EFI_BACKGROUND_MAGENTA, EFI_BACKGROUND_CYAN, EFI_BACKGROUND_BROWN
+    // };
+
+    // UINTN start_col = (colums - 35) / 2;
+    // UINTN start_row = rows - 8;
+
+    // for (UINTN row = 0; row < 5; row++) {
+    //     for (UINTN letter = 0; letter < 6; letter++) {
+    //         SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, start_col + letter * 6, start_row + row);
+    //         for (UINTN pixel = 0; pixel < 5; pixel++) {
+    //             UINTN color = letters[letter][row][pixel] == u'1' ? colors[letter] | EFI_WHITE : EFI_BLACK;
+    //             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, color);
+    //             SystemTable->ConOut->OutputString(SystemTable->ConOut, u" ");
+    //         }
+    //     }
+    // }
+
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+}
+
+void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
+    print_menu_screen(SystemTable);
+
+    BOOLEAN efi_exit = false;
+    while (!efi_exit) {
+        EFI_INPUT_KEY key;
+        EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
+
+        if (key_status == EFI_SUCCESS) {
+            if (key.ScanCode == SCAN_ESC) { efi_exit = true; }
+            else if (key.UnicodeChar == u'n') { game_screen(SystemTable); print_menu_screen(SystemTable); }
+        }
+    }
+
+}
+
+EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
+    (void)ImageHandle;
+    SystemTable->ConOut->Reset(SystemTable->ConOut, false);
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+
+    SystemTable->ConOut->QueryMode(SystemTable->ConOut, 0, &colums, &rows);
+
+    menu_screen(SystemTable);
     return EFI_SUCCESS;
 }

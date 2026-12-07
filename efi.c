@@ -44,19 +44,20 @@ typedef struct
 
 
 Grid board[12][22];
+BOOLEAN highlight_option[3] = {true, false, false};
 
 void draw_board(EFI_SYSTEM_TABLE *SystemTable)
 {
     CHAR16 str[2] = { 0, 0 };
     for (int i = 1; i < width - 1; i++) {
         for (int j = 0; j < height - 1; j++) {
-            str[0] = board[i][j].sign;
+            str[0] = ' ';
             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
             SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
         }
     }
-    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
 
 void start_draw_board(EFI_SYSTEM_TABLE *SystemTable)
@@ -64,13 +65,16 @@ void start_draw_board(EFI_SYSTEM_TABLE *SystemTable)
     CHAR16 str[2] = { 0, 0 };
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
-            str[0] = board[i][j].sign;
+            if (board[i][j].sign == block_sign) 
+                str[0] = ' ';
+            else 
+                str[0] = board[i][j].sign;
             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
             SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
         }
     }
-    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x0F);
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
 
 void set_board_border() {
@@ -180,45 +184,46 @@ void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
         // Smashboy.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){7, 0}; cells[3] = (Point){7, 1};
-        color = EFI_YELLOW;
+        color = SMASHBOY_COLOR;
         break;
     case 1:
         // Teewee.
         cells[0] = (Point){6, 1}; cells[1] = (Point){7, 0};
         cells[2] = (Point){7, 1}; cells[3] = (Point){7, 2};
-        color = EFI_MAGENTA;
+        color = TEEWEE_COLOR;
         break;
     case 2:
         // Hero.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){6, 3};
-        color = EFI_LIGHTCYAN;
+        color = HERO_COLOR;
         break;
     case 3:
         // Orange Ricky.
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){7, 2};
-        color = EFI_BRIGHT;
+        color = ORANGE_RICKY_COLOR;
         break;
     case 4:
         // Blue Ricky.
         cells[0] = (Point){7, 0}; cells[1] = (Point){7, 1};
         cells[2] = (Point){7, 2}; cells[3] = (Point){6, 2};
-        color = EFI_BLUE;
+        color = BLUE_RICKY_COLOR;
         break;
     case 5:
         // Rhode Island.
         cells[0] = (Point){6, 0}; cells[1] = (Point){7, 0};
         cells[2] = (Point){5, 1}; cells[3] = (Point){6, 1};
-        color = EFI_LIGHTGREEN;
+        color = RHODE_ISLAND_COLOR;
         break;
     case 6:
         // Cleveland.
         cells[0] = (Point){5, 0}; cells[1] = (Point){6, 0};
         cells[2] = (Point){6, 1}; cells[3] = (Point){7, 1};
-        color = EFI_RED;
+        color = CLEVELAND_COLOR;
         break;
     }
+
     spawn_block(cells, color);
 }
 
@@ -522,6 +527,29 @@ void draw_letter(EFI_SYSTEM_TABLE *SystemTable, UINTN x, UINTN y, const CHAR16 l
 }
 
 
+void print_menu_option(EFI_SYSTEM_TABLE *SystemTable, int current_option) {
+    UINTN current_col = colums / 2 - 8;
+    UINTN current_row = rows / 2 - 3;
+
+    if (current_option == 0)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Singleplayer game");    
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    if (current_option == 1)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 2);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Multiplayer game");    
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    if (current_option == 2)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 4);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Config");  
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+}
+
 void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
 
@@ -535,49 +563,54 @@ void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     draw_letter(SystemTable, current_col + 24, current_row, letter_I, EFI_BACKGROUND_BLUE);
     draw_letter(SystemTable, current_col + 30, current_row, letter_S, EFI_BACKGROUND_MAGENTA);
 
-    // static const CHAR16 letters[6][5][6] = {
-    //     {u"11111", u"00100", u"00100", u"00100", u"00100"}, // T
-    //     {u"11111", u"10000", u"11110", u"10000", u"11111"}, // E
-    //     {u"10001", u"10001", u"10101", u"11011", u"10001"}, // T
-    //     {u"11110", u"10001", u"11110", u"10100", u"10010"}, // R
-    //     {u"01110", u"10001", u"10001", u"10001", u"01110"}, // I
-    //     {u"10001", u"11001", u"10101", u"10011", u"10001"}  // S
-    // };
-
-    // static const UINTN colors[6] = {
-    //     EFI_BACKGROUND_RED, EFI_BACKGROUND_GREEN, EFI_BACKGROUND_BLUE,
-    //     EFI_BACKGROUND_MAGENTA, EFI_BACKGROUND_CYAN, EFI_BACKGROUND_BROWN
-    // };
-
-    // UINTN start_col = (colums - 35) / 2;
-    // UINTN start_row = rows - 8;
-
-    // for (UINTN row = 0; row < 5; row++) {
-    //     for (UINTN letter = 0; letter < 6; letter++) {
-    //         SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, start_col + letter * 6, start_row + row);
-    //         for (UINTN pixel = 0; pixel < 5; pixel++) {
-    //             UINTN color = letters[letter][row][pixel] == u'1' ? colors[letter] | EFI_WHITE : EFI_BLACK;
-    //             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, color);
-    //             SystemTable->ConOut->OutputString(SystemTable->ConOut, u" ");
-    //         }
-    //     }
-    // }
+    print_menu_option(SystemTable, 0);
 
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
 
 void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     print_menu_screen(SystemTable);
+    int option = 0;
 
     BOOLEAN efi_exit = false;
     while (!efi_exit) {
         EFI_INPUT_KEY key;
         EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
+        BOOLEAN redraw = false;
 
         if (key_status == EFI_SUCCESS) {
             if (key.ScanCode == SCAN_ESC) { efi_exit = true; }
-            else if (key.UnicodeChar == u'n') { game_screen(SystemTable); print_menu_screen(SystemTable); }
+            else if (key.ScanCode == SCAN_DOWN) { 
+                if (option < 2) {option++; redraw = true;}
+            }
+            else if (key.ScanCode == SCAN_UP) {
+                if (option > 0) {option--; redraw = true;}
+            }
+            else if (key.UnicodeChar == ENTER) { 
+                switch (option)
+                {
+                case 0:
+                    game_screen(SystemTable); print_menu_screen(SystemTable);
+                    break;
+
+                case 1:
+                    break;
+
+                case 2:
+                    break;
+                    
+                default:
+                    break;
+                }
+
+            }
+            
+            if (redraw == true) {
+                print_menu_option(SystemTable, option);
+                redraw = false;
+            }
         }
+
     }
 
 }

@@ -25,6 +25,8 @@
 #define SCAN_RIGHT 0x03
 #define SCAN_LEFT 0x04
 #define SCAN_ESC 0x17
+#define CHAR_CARRIAGE_RETURN 0x000D
+#define ENTER 0x0D // '\r'
 
 // UEFI Colors
 #define EFI_BLACK 0x00
@@ -53,6 +55,15 @@
 #define EFI_BACKGROUND_MAGENTA 0x50
 #define EFI_BACKGROUND_BROWN 0x60
 #define EFI_BACKGROUND_LIGHTGRAY 0x70
+
+#define SMASHBOY_COLOR 0x60
+#define TEEWEE_COLOR 0x50
+#define HERO_COLOR 0x30
+#define ORANGE_RICKY_COLOR 0x70
+#define BLUE_RICKY_COLOR 0x10
+#define RHODE_ISLAND_COLOR 0x20
+#define CLEVELAND_COLOR 0x40
+
 
 const unsigned char block_sign = 'X';
 

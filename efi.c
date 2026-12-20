@@ -12,15 +12,22 @@ INT8 width = 12;
 
 UINT8 ticks_diff = 80; 
 BOOLEAN lost = false;
+UINT8 current_block;
 
 // points
-UINT32 points = 12345;
+UINT32 points = 0;
 UINT8 lvl = 1;
 
-#define ROW_DELETE_POINTS 100
-#define HARD_DROP_POINTS 5
-#define MOVE_DOWN_POINTS 1
+// config file data
+UINT8 AMOUNT_OF_BLOCKS;
+UINT16 ROW_DELETE_POINTS;
+UINT16 HARD_DROP_POINTS;
+UINT16 MOVE_DOWN_POINTS;
 
+BOOLEAN ai = false;
+
+EFI_FILE_PROTOCOL *root;
+EFI_FILE_PROTOCOL *config_file;
 
 typedef struct {
     INT8 x;
@@ -46,12 +53,58 @@ typedef struct
 Grid board[12][22];
 BOOLEAN highlight_option[3] = {true, false, false};
 
+
+EFI_FILE_PROTOCOL *get_root(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
+    EFI_GUID image_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
+    EFI_GUID sfsp_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+
+    EFI_LOADED_IMAGE_PROTOCOL *image = 0;
+    EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *sfsp = 0;
+    EFI_FILE_PROTOCOL *root = 0;
+    EFI_STATUS status;
+
+    status = SystemTable->BootServices->HandleProtocol(
+        ImageHandle,
+        &image_guid,
+        (VOID **)&image
+    );
+    if (status != EFI_SUCCESS) return 0;
+
+    status = SystemTable->BootServices->HandleProtocol(
+        image->DeviceHandle,
+        &sfsp_guid,
+        (VOID **)&sfsp
+    );
+    if (status != EFI_SUCCESS) return 0;
+
+    status = sfsp->OpenVolume(sfsp, &root);
+    if (status != EFI_SUCCESS) return 0;
+
+    return root;
+}
+
+EFI_FILE_PROTOCOL *fopen(EFI_FILE_PROTOCOL *root, CHAR16 *filename) {
+    EFI_FILE_PROTOCOL *file = 0;
+    EFI_STATUS status = root->Open(root, &file, filename, EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE, 0);
+
+    if (status != EFI_SUCCESS) 
+        return 0;
+    return file;
+}
+
+void fclose(EFI_FILE_PROTOCOL *file) {
+    file->Close(file);
+}
+
 void draw_board(EFI_SYSTEM_TABLE *SystemTable)
 {
     CHAR16 str[2] = { 0, 0 };
     for (int i = 1; i < width - 1; i++) {
         for (int j = 0; j < height - 1; j++) {
-            str[0] = ' ';
+            if (board[i][j].is_block == false && board[i][j].is_border == false) 
+                str[0] = '.';
+            else 
+                str[0] = ' ';
             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
             SystemTable->ConOut->OutputString(SystemTable->ConOut, str);
@@ -67,7 +120,9 @@ void start_draw_board(EFI_SYSTEM_TABLE *SystemTable)
         for (int j = 0; j < height; j++) {
             if (board[i][j].sign == block_sign) 
                 str[0] = ' ';
-            else 
+            else if (board[i][j].is_block == false && board[i][j].is_border == false)
+                str[0] = '.';
+            else
                 str[0] = board[i][j].sign;
             SystemTable->ConOut->SetAttribute(SystemTable->ConOut, board[i][j].color);
             SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, board[i][j].point.x, board[i][j].point.y);
@@ -173,51 +228,45 @@ void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
     UINT8 block = 0;
 
     if(efi_time_st == EFI_SUCCESS) {
-        block = (rand() + efi_time.Second) % 7;
+        block = (rand() + efi_time.Second) % AMOUNT_OF_BLOCKS;
     }   
     
     Point cells[4];
     UINTN color;
 
+    current_block = block;
     switch (block) {
-    case 0:
-        // Smashboy.
+    case SMASHBOY:
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){7, 0}; cells[3] = (Point){7, 1};
         color = SMASHBOY_COLOR;
         break;
-    case 1:
-        // Teewee.
+    case TEEWEE:
         cells[0] = (Point){6, 1}; cells[1] = (Point){7, 0};
         cells[2] = (Point){7, 1}; cells[3] = (Point){7, 2};
         color = TEEWEE_COLOR;
         break;
-    case 2:
-        // Hero.
+    case HERO:
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){6, 3};
         color = HERO_COLOR;
         break;
-    case 3:
-        // Orange Ricky.
+    case ORANGE_RICKY:
         cells[0] = (Point){6, 0}; cells[1] = (Point){6, 1};
         cells[2] = (Point){6, 2}; cells[3] = (Point){7, 2};
         color = ORANGE_RICKY_COLOR;
         break;
-    case 4:
-        // Blue Ricky.
+    case BLUE_RICKY:
         cells[0] = (Point){7, 0}; cells[1] = (Point){7, 1};
         cells[2] = (Point){7, 2}; cells[3] = (Point){6, 2};
         color = BLUE_RICKY_COLOR;
         break;
-    case 5:
-        // Rhode Island.
+    case RHODE_ISLAND:
         cells[0] = (Point){6, 0}; cells[1] = (Point){7, 0};
         cells[2] = (Point){5, 1}; cells[3] = (Point){6, 1};
         color = RHODE_ISLAND_COLOR;
         break;
-    case 6:
-        // Cleveland.
+    case CLEVELAND:
         cells[0] = (Point){5, 0}; cells[1] = (Point){6, 0};
         cells[2] = (Point){6, 1}; cells[3] = (Point){7, 1};
         color = CLEVELAND_COLOR;
@@ -540,7 +589,7 @@ void print_menu_option(EFI_SYSTEM_TABLE *SystemTable, int current_option) {
     if (current_option == 1)
         SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
     SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 2);
-    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Multiplayer game");    
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, u"AI mode");    
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 
     if (current_option == 2)
@@ -615,13 +664,76 @@ void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
 
 }
 
-EFI_STATUS efi_main(EFI_HANDLE ImageHandle,  EFI_SYSTEM_TABLE *SystemTable) {
+UINT8 string_to_uint8(char* buffer) {
+    int i = 33;
+    UINT8 number = 0;
+    UINT8 t = 1;
+    while(buffer[i] != ' ') {
+        number += (buffer[i] - 48) * t;
+        t *= 10;
+        i --;
+    }
+
+    return number;
+}
+
+UINT16 string_to_uint16(char* buffer) {
+    int i = 33;
+    UINT16 number = 0;
+    UINT16 t = 1;
+    while(buffer[i] != ' ') {
+        number += (buffer[i] - 48) * t;
+        t *= 10;
+        i --;
+    }
+
+    return number;
+}
+
+void load_config_file() {
+    config_file = fopen(root, u"config.txt");
+
+    char buffer[35];
+    UINTN size = 35;
+    
+    // AMOUNT_OF_BLOCKS
+    config_file->Read(config_file, &size, buffer);
+    UINT8 amount_of_blocks_check = string_to_uint8(buffer);
+    if (amount_of_blocks_check > 10) {
+        amount_of_blocks_check = 10;
+    }
+    AMOUNT_OF_BLOCKS = amount_of_blocks_check;
+
+    // ROW_DELETE_POINTS
+    config_file->Read(config_file, &size, buffer);
+    UINT16 row_delete_points_check = string_to_uint16(buffer);
+    ROW_DELETE_POINTS = row_delete_points_check;
+
+    // HARD_DROP_POINTS
+    config_file->Read(config_file, &size, buffer);
+    UINT16 hard_drop_points_check = string_to_uint16(buffer);
+    HARD_DROP_POINTS = hard_drop_points_check;
+
+    // MOVE_DOWN_POINTS
+    config_file->Read(config_file, &size, buffer);
+    UINT16 move_down_points_check = string_to_uint16(buffer);
+    MOVE_DOWN_POINTS = move_down_points_check;
+}
+
+EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
     (void)ImageHandle;
     SystemTable->ConOut->Reset(SystemTable->ConOut, false);
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
 
     SystemTable->ConOut->QueryMode(SystemTable->ConOut, 0, &colums, &rows);
 
+    root = get_root(ImageHandle, SystemTable);
+    load_config_file(ImageHandle, SystemTable);
+
     menu_screen(SystemTable);
+
+    fclose(root);
+    fclose(config_file);
+
     return EFI_SUCCESS;
 }

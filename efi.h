@@ -64,8 +64,18 @@
 #define RHODE_ISLAND_COLOR 0x20
 #define CLEVELAND_COLOR 0x40
 
-
-const unsigned char block_sign = 'X';
+#define SMASHBOY 0
+#define TEEWEE 1
+#define HERO 2
+#define ORANGE_RICKY 3
+#define BLUE_RICKY 4
+#define RHODE_ISLAND 5
+#define CLEVELAND 6
+#define OWN_BLOCK_1 7
+#define OWN_BLOCK_2 8
+#define OWN_BLOCK_3 9
+ 
+unsigned char block_sign = 'X';
 
 // Data types: section 2.3
 typedef uint8_t BOOLEAN;
@@ -186,6 +196,12 @@ typedef EFI_STATUS (EFIAPI *EFI_STALL) (
     IN UINTN Microseconds
 );
 
+typedef EFI_STATUS (EFIAPI *EFI_HANDLE_PROTOCOL) (
+    IN EFI_HANDLE Handle,
+    IN EFI_GUID *Protocol,
+    OUT VOID **Interface
+);
+
 // EFI_BOOT_SERVICES: section 4.4.1
 typedef struct {
     EFI_TABLE_HEADER Hdr;
@@ -217,7 +233,7 @@ typedef struct {
     void* InstallProtocolInterface; // EFI 1.0+
     void* ReinstallProtocolInterface; // EFI 1.0+
     void* UninstallProtocolInterface; // EFI 1.0+
-    void* HandleProtocol; // EFI 1.0+
+    EFI_HANDLE_PROTOCOL HandleProtocol; // EFI 1.0+
     VOID* Reserved; // EFI 1.0+
     void* RegisterProtocolNotify; // EFI 1.0+
     void* LocateHandle; // EFI 1.0+
@@ -351,3 +367,108 @@ typedef EFI_STATUS (EFIAPI *EFI_IMAGE_ENTRY_POINT) (
     IN EFI_HANDLE       ImageHangle,
     IN EFI_SYSTEM_TABLE *SystemTable
 );
+
+#define EFI_LOADED_IMAGE_PROTOCOL_GUID \
+    { 0x5B1B31A1, 0x9562, 0x11d2, 0x8E, 0x3F, { 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } }
+
+#define EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID \
+    { 0x964e5b22, 0x6459, 0x11d2, 0x8e, 0x39, { 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b } }
+
+#define EFI_FILE_MODE_READ   0x0000000000000001ULL
+#define EFI_FILE_MODE_WRITE  0x0000000000000002ULL
+#define EFI_FILE_MODE_CREATE 0x8000000000000000ULL
+
+#define EFI_FILE_READ_ONLY   0x0000000000000001ULL
+#define EFI_FILE_HIDDEN      0x0000000000000002ULL
+#define EFI_FILE_SYSTEM      0x0000000000000004ULL
+#define EFI_FILE_DIRECTORY   0x0000000000000010ULL
+#define EFI_FILE_ARCHIVE     0x0000000000000020ULL
+
+// EFI_LOADED_IMAGE_PROTOCOL
+typedef struct {
+    UINT32            Revision;
+    EFI_HANDLE        ParentHandle;
+    EFI_SYSTEM_TABLE  *SystemTable;
+    EFI_HANDLE        DeviceHandle;
+    VOID              *FilePath;
+    VOID              *Reserved;
+    UINT32            LoadOptionsSize;
+    VOID              *LoadOptions;
+    VOID              *ImageBase;
+    UINT64            ImageSize;
+    UINT32            ImageCodeType;
+    UINT32            ImageDataType;
+    VOID              *Unload;
+} EFI_LOADED_IMAGE_PROTOCOL;
+
+// EFI_FILE_PROTOCOL
+typedef struct _EFI_FILE_PROTOCOL EFI_FILE_PROTOCOL;
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN) (
+    IN EFI_FILE_PROTOCOL  *This,
+    OUT EFI_FILE_PROTOCOL **NewHandle,
+    IN CHAR16             *FileName,
+    IN UINT64             OpenMode,
+    IN UINT64             Attributes
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_CLOSE) (
+    IN EFI_FILE_PROTOCOL *This
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_DELETE) (
+    IN EFI_FILE_PROTOCOL *This
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_READ) (
+    IN EFI_FILE_PROTOCOL *This,
+    IN OUT UINTN         *BufferSize,
+    OUT VOID             *Buffer
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_WRITE) (
+    IN EFI_FILE_PROTOCOL *This,
+    IN OUT UINTN         *BufferSize,
+    IN VOID              *Buffer
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_GET_POSITION) (
+    IN EFI_FILE_PROTOCOL *This,
+    OUT UINT64           *Position
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_SET_POSITION) (
+    IN EFI_FILE_PROTOCOL *This,
+    IN UINT64            Position
+);
+
+typedef EFI_STATUS (EFIAPI *EFI_FILE_FLUSH) (
+    IN EFI_FILE_PROTOCOL *This
+);
+
+typedef struct _EFI_FILE_PROTOCOL {
+    UINT64                Revision;
+    EFI_FILE_OPEN         Open;
+    EFI_FILE_CLOSE        Close;
+    EFI_FILE_DELETE       Delete;
+    EFI_FILE_READ         Read;
+    EFI_FILE_WRITE        Write;
+    EFI_FILE_GET_POSITION GetPosition;
+    EFI_FILE_SET_POSITION SetPosition;
+    VOID                  *GetInfo;
+    VOID                  *SetInfo;
+    EFI_FILE_FLUSH        Flush;
+} EFI_FILE_PROTOCOL;
+
+// EFI_SIMPLE_FILE_SYSTEM_PROTOCOL
+typedef struct _EFI_SIMPLE_FILE_SYSTEM_PROTOCOL EFI_SIMPLE_FILE_SYSTEM_PROTOCOL;
+
+typedef EFI_STATUS (EFIAPI *EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_OPEN_VOLUME) (
+    IN EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *This,
+    OUT EFI_FILE_PROTOCOL              **Root
+);
+
+typedef struct _EFI_SIMPLE_FILE_SYSTEM_PROTOCOL {
+    UINT64                                      Revision;
+    EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_OPEN_VOLUME OpenVolume;
+} EFI_SIMPLE_FILE_SYSTEM_PROTOCOL;

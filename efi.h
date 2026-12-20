@@ -63,6 +63,7 @@
 #define BLUE_RICKY_COLOR 0x10
 #define RHODE_ISLAND_COLOR 0x20
 #define CLEVELAND_COLOR 0x40
+#define OWN_BLOCK_COLOR 0x40
 
 #define SMASHBOY 0
 #define TEEWEE 1
@@ -72,8 +73,6 @@
 #define RHODE_ISLAND 5
 #define CLEVELAND 6
 #define OWN_BLOCK_1 7
-#define OWN_BLOCK_2 8
-#define OWN_BLOCK_3 9
  
 unsigned char block_sign = 'X';
 

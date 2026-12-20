@@ -19,10 +19,11 @@ UINT32 points = 0;
 UINT8 lvl = 1;
 
 // config file data
-UINT8 AMOUNT_OF_BLOCKS;
+UINT16 AMOUNT_OF_BLOCKS;
 UINT16 ROW_DELETE_POINTS;
 UINT16 HARD_DROP_POINTS;
 UINT16 MOVE_DOWN_POINTS;
+UINT8 CONFIG_LINES = 4;
 
 BOOLEAN ai = false;
 
@@ -617,6 +618,177 @@ void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
 
+void config_string(CHAR16 *buffer, CHAR16 *label, UINT16 number) {
+    for (int i = 0; i < 24; i++) {
+        buffer[i] = u' ';
+    }
+    buffer[24] = 0;
+
+    for (int i = 0; label[i] != 0 && i < 18; i++) {
+        buffer[i] = label[i];
+    }
+
+    int idx = 23;
+    if (number == 0) {
+        buffer[idx] = u'0';
+    }
+    while (number > 0 && idx >= 0) {
+        buffer[idx] = (number % 10) + u'0';
+        idx--;
+        number /= 10;
+    }
+}
+
+void print_config_option(EFI_SYSTEM_TABLE *SystemTable, int current_option) {
+    UINTN current_col = colums / 2 - 13;
+    UINTN current_row = rows / 2 - 3;
+    CHAR16 buffer[25];
+
+    if (current_option == 0)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row);
+    config_string(buffer, u"AMOUNT_OF_BLOCKS", AMOUNT_OF_BLOCKS);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, buffer);    
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    if (current_option == 1)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 2);
+    config_string(buffer, u"ROW_DELETE_POINTS", ROW_DELETE_POINTS);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, buffer);    
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    if (current_option == 2)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 4);
+    config_string(buffer, u"HARD_DROP_POINTS", HARD_DROP_POINTS);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, buffer);    
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    if (current_option == 3)
+        SystemTable->ConOut->SetAttribute(SystemTable->ConOut, 0x1F);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, current_col, current_row + 6);
+    config_string(buffer, u"MOVE_DOWN_POINTS", MOVE_DOWN_POINTS);
+    SystemTable->ConOut->OutputString(SystemTable->ConOut, buffer);     
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+}
+
+void config_screen(EFI_SYSTEM_TABLE *SystemTable) {
+    SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
+
+    UINTN current_col = colums / 2 - 18;
+    UINTN current_row = rows / 2 - 10;
+
+    draw_letter(SystemTable, current_col, current_row, letter_T, EFI_BACKGROUND_RED);
+    draw_letter(SystemTable, current_col + 6, current_row, letter_E, EFI_BACKGROUND_BROWN);
+    draw_letter(SystemTable, current_col + 12, current_row, letter_T, EFI_BACKGROUND_CYAN);
+    draw_letter(SystemTable, current_col + 18, current_row, letter_R, EFI_BACKGROUND_GREEN);
+    draw_letter(SystemTable, current_col + 24, current_row, letter_I, EFI_BACKGROUND_BLUE);
+    draw_letter(SystemTable, current_col + 30, current_row, letter_S, EFI_BACKGROUND_MAGENTA);
+
+    print_config_option(SystemTable, 0);
+    SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+    int option = 0;
+    BOOLEAN leave_config = false;
+    BOOLEAN update_config_file = false;
+    while(!leave_config) {
+        EFI_INPUT_KEY key;
+        EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
+        BOOLEAN redraw = false;
+
+        if (key_status == EFI_SUCCESS) {
+            if (key.ScanCode == SCAN_ESC) { leave_config = true; }
+            else if (key.ScanCode == SCAN_DOWN) { 
+                if (option < 3) {option++; redraw = true;}
+            }
+            else if (key.ScanCode == SCAN_UP) {
+                if (option > 0) {option--; redraw = true;}
+            }
+            else if (key.ScanCode == SCAN_LEFT) { 
+                switch (option)
+                {
+                case 0:
+                    if (AMOUNT_OF_BLOCKS > 2)
+                        AMOUNT_OF_BLOCKS--;
+                    break;
+
+                case 1:
+                    if (ROW_DELETE_POINTS > 10)
+                        ROW_DELETE_POINTS-=10;
+                    break;
+
+                case 2:
+                    if (HARD_DROP_POINTS > 1)
+                        HARD_DROP_POINTS--;
+                    break;
+                
+                case 3:
+                    if (MOVE_DOWN_POINTS > 1)
+                        MOVE_DOWN_POINTS--;
+                    break;
+
+                default:
+                    break;
+                }
+                redraw = true;
+                update_config_file = true;
+            }
+            else if (key.ScanCode == SCAN_RIGHT) { 
+                switch (option)
+                {
+                case 0:
+                    if (AMOUNT_OF_BLOCKS < 8)
+                        AMOUNT_OF_BLOCKS++;
+                    break;
+
+                case 1:
+                    ROW_DELETE_POINTS+=10;
+                    break;
+
+                case 2:
+                    HARD_DROP_POINTS++;
+                    break;
+                
+                case 3:
+                    MOVE_DOWN_POINTS++;
+                    break;
+                    
+                default:
+                    break;
+                }
+                redraw = true;
+                update_config_file = true;
+            }
+            
+            if (redraw == true) {
+                print_config_option(SystemTable, option);
+                redraw = false;
+            }
+
+            if (update_config_file == true) {
+                char buffer[99];
+                CHAR16 wide_buffer[25];
+                UINT16 values[4] = { AMOUNT_OF_BLOCKS, ROW_DELETE_POINTS, HARD_DROP_POINTS, MOVE_DOWN_POINTS };
+                CHAR16 *labels[4] = { u"AMOUNT_OF_BLOCKS", u"ROW_DELETE_POINTS", u"HARD_DROP_POINTS", u"MOVE_DOWN_POINTS" };
+                UINTN size = sizeof(buffer);
+
+                for (int line = 0; line < 4; line++) {
+                    config_string(wide_buffer, labels[line], values[line]);
+                    for (int column = 0; column < 24; column++)
+                        buffer[line * 25 + column] = (char)wide_buffer[column];
+                    if (line < 3)
+                        buffer[line * 25 + 24] = '\n';
+                }
+                config_file->SetPosition(config_file, 0);
+                config_file->Write(config_file, &size, buffer);
+                config_file->Flush(config_file);
+                update_config_file = false;
+            }
+        }
+    }
+}
+
 void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     print_menu_screen(SystemTable);
     int option = 0;
@@ -646,6 +818,7 @@ void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
                     break;
 
                 case 2:
+                    config_screen(SystemTable); print_menu_screen(SystemTable);
                     break;
                     
                 default:
@@ -664,21 +837,8 @@ void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
 
 }
 
-UINT8 string_to_uint8(char* buffer) {
-    int i = 33;
-    UINT8 number = 0;
-    UINT8 t = 1;
-    while(buffer[i] != ' ') {
-        number += (buffer[i] - 48) * t;
-        t *= 10;
-        i --;
-    }
-
-    return number;
-}
-
 UINT16 string_to_uint16(char* buffer) {
-    int i = 33;
+    int i = 23;
     UINT16 number = 0;
     UINT16 t = 1;
     while(buffer[i] != ' ') {
@@ -693,31 +853,45 @@ UINT16 string_to_uint16(char* buffer) {
 void load_config_file() {
     config_file = fopen(root, u"config.txt");
 
-    char buffer[35];
-    UINTN size = 35;
+    char buffer[25];
+    UINTN size = 25;
     
-    // AMOUNT_OF_BLOCKS
     config_file->Read(config_file, &size, buffer);
-    UINT8 amount_of_blocks_check = string_to_uint8(buffer);
-    if (amount_of_blocks_check > 10) {
-        amount_of_blocks_check = 10;
+    UINT16 amount_of_blocks_check = string_to_uint16(buffer);
+    if (amount_of_blocks_check > 8) {
+        amount_of_blocks_check = 8;
     }
     AMOUNT_OF_BLOCKS = amount_of_blocks_check;
 
-    // ROW_DELETE_POINTS
     config_file->Read(config_file, &size, buffer);
     UINT16 row_delete_points_check = string_to_uint16(buffer);
     ROW_DELETE_POINTS = row_delete_points_check;
 
-    // HARD_DROP_POINTS
     config_file->Read(config_file, &size, buffer);
     UINT16 hard_drop_points_check = string_to_uint16(buffer);
     HARD_DROP_POINTS = hard_drop_points_check;
 
-    // MOVE_DOWN_POINTS
     config_file->Read(config_file, &size, buffer);
     UINT16 move_down_points_check = string_to_uint16(buffer);
     MOVE_DOWN_POINTS = move_down_points_check;
+
+    config_file->SetPosition(config_file, 0);
+}
+
+void load_bloack(ImageHandle, SystemTable) {
+    EFI_FILE_PROTOCOL *new_block = fopen(root, u"new_block.txt");
+
+    CHAR16 buffer[20];
+    int idx = 0;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            if (buffer[idx] == '\n')
+                idx++;
+            
+            idx++;
+        }
+    }
+
 }
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
@@ -729,6 +903,7 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
 
     root = get_root(ImageHandle, SystemTable);
     load_config_file(ImageHandle, SystemTable);
+    load_bloack(ImageHandle, SystemTable);
 
     menu_screen(SystemTable);
 

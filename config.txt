@@ -1,4 +1,0 @@
-AMOUNT_OF_BLOCKS                 7
-ROW_DELETE_POINTS              100
-HARD_DROP_POINTS                 5
-MOVE_DOWN_POINTS                 1

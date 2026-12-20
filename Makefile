@@ -21,11 +21,7 @@ $(ESP)/EFI/BOOT/$(TARGET): $(TARGET)
 	mkdir -p $(ESP)/EFI/BOOT
 	cp $(TARGET) $(ESP)/EFI/BOOT/$(TARGET)
 
-$(ESP)/$(CONFIG): $(CONFIG)
-	mkdir -p $(ESP)
-	cp $(CONFIG) $(ESP)/$(CONFIG)
-
-run: $(ESP)/EFI/BOOT/$(TARGET) $(ESP)/$(CONFIG)
+run: $(ESP)/EFI/BOOT/$(TARGET)
 	qemu-system-x86_64 -bios $(OVMF) -nic none -drive file=fat:rw:$(ESP),format=raw
 
 usb: $(TARGET)

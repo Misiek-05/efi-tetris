@@ -13,6 +13,7 @@ INT8 width = 12;
 UINT8 ticks_diff = 80; 
 BOOLEAN lost = false;
 UINT8 current_block;
+int active_grids = 4;
 
 // points
 UINT32 points = 0;
@@ -52,8 +53,7 @@ typedef struct
 
 
 Grid board[12][22];
-BOOLEAN highlight_option[3] = {true, false, false};
-
+char loaded_block[3][3];
 
 EFI_FILE_PROTOCOL *get_root(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
     EFI_GUID image_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
@@ -158,8 +158,8 @@ void set_board() {
     }
 }
 
-BOOLEAN can_move_block(Point cells[4], Point delta) {
-    for (int i = 0; i < 4; i++) {
+BOOLEAN can_move_block(Point cells[9], Point delta) {
+    for (int i = 0; i < active_grids; i++) {
         Grid cell = board[cells[i].x + delta.x][cells[i].y + delta.y];
         if (cell.is_border || (cell.is_block && !cell.in_play)) {
             return false;  
@@ -169,12 +169,12 @@ BOOLEAN can_move_block(Point cells[4], Point delta) {
 }
 
 void move_block(Point delta) {
-    Point cells[4];
+    Point cells[9];
     int found = 0;
 
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
-            if (board[i][j].in_play && found < 4) {
+            if (board[i][j].in_play && found < active_grids) {
                 cells[found].x = i;
                 cells[found].y = j;
                 found++;
@@ -182,17 +182,17 @@ void move_block(Point delta) {
         }
     }
 
-    if (found != 4 || !can_move_block(cells, delta)) return;
+    if (found != active_grids || !can_move_block(cells, delta)) return;
 
     UINTN color = board[cells[0].x][cells[0].y].color;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < active_grids; k++) {
         board[cells[k].x][cells[k].y].sign = ' ';
         board[cells[k].x][cells[k].y].is_block = false;
         board[cells[k].x][cells[k].y].in_play = false;
         board[cells[k].x][cells[k].y].color = EFI_WHITE;
     }
      
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < active_grids; k++) {
         Grid *c = &board[cells[k].x + delta.x][cells[k].y + delta.y];
         c->sign = block_sign;
         c->is_block = true;
@@ -201,16 +201,16 @@ void move_block(Point delta) {
     }
 }
 
-void can_put(Point cells[4]) {
-    for(int i=0; i<4; i++) {
+void can_put(Point cells[9]) {
+    for(int i=0; i<active_grids; i++) {
         if(board[cells[i].x][cells[i].y].is_block)
             lost = true;
     }
 }
 
-void spawn_block(Point cells[4], UINTN color) {
+void spawn_block(Point cells[9], UINTN color) {
     can_put(cells);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < active_grids; i++) {
         Grid cell = {{left_border + cells[i].x, cells[i].y}, color ,false, true, true, block_sign};
         board[cells[i].x][cells[i].y] = cell;
     }
@@ -232,7 +232,8 @@ void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
         block = (rand() + efi_time.Second) % AMOUNT_OF_BLOCKS;
     }   
     
-    Point cells[4];
+    Point cells[9];
+    active_grids = 4;
     UINTN color;
 
     current_block = block;
@@ -272,18 +273,30 @@ void spawn_random_block(EFI_SYSTEM_TABLE *SystemTable) {
         cells[2] = (Point){6, 1}; cells[3] = (Point){7, 1};
         color = CLEVELAND_COLOR;
         break;
+    case OWN_BLOCK:
+        active_grids = 0;
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                if(loaded_block[i][j] == block_sign) {
+                    cells[active_grids] = (Point){i + 5, j};
+                    active_grids++;
+                }
+            }
+        }
+        color = OWN_BLOCK_COLOR;
+        break;
     }
 
     spawn_block(cells, color);
 }
 
 void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
-    Point cells[4];
+    Point cells[9];
     int found = 0;
 
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
-            if (board[i][j].in_play && found < 4) {
+            if (board[i][j].in_play && found < active_grids) {
                 cells[found].x = i;
                 cells[found].y = j;
                 found++;
@@ -291,8 +304,8 @@ void can_go_down(EFI_SYSTEM_TABLE *SystemTable) {
         }
     }
 
-    if (!can_move_block(cells, MOVE_DOWN)) {
-        for (int i = 0; i< 4; i++) {
+    if (found != active_grids || !can_move_block(cells, MOVE_DOWN)) {
+        for (int i = 0; i < active_grids; i++) {
             Grid *c = &board[cells[i].x][cells[i].y];
             c->in_play = false;
         }
@@ -313,7 +326,7 @@ BOOLEAN delete_row() {
         for (int i = 1; i < width - 1; i++) {
             if (board[i][z].is_block && !board[i][z].in_play) found++;
         }
-        if (found != width - 2) continue;   // width - 2 == 10
+        if (found != width - 2) continue;   
 
         for (int r = z; r > 0; r--) {
             for (int i = 1; i < width - 1; i++) {
@@ -340,13 +353,13 @@ BOOLEAN delete_row() {
 }
 
 void rotate() {
-    Point cells[4];
-    Point rotated[4];
+    Point cells[9];
+    Point rotated[9];
     int found = 0;
 
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < height; j++) {
-            if (board[i][j].in_play && found < 4) {
+            if (board[i][j].in_play && found < active_grids) {
                 cells[found].x = i;
                 cells[found].y = j;
                 found++;
@@ -354,19 +367,19 @@ void rotate() {
         }
     }
 
-    if (found != 4) return;
+    if (found != active_grids) return;
 
     UINTN color = board[cells[0].x][cells[0].y].color;
     int min_x = cells[0].x, max_x = cells[0].x;
     int min_y = cells[0].y, max_y = cells[0].y;
-    for (int i = 1; i < 4; i++) {
+    for (int i = 1; i < active_grids; i++) {
         if (cells[i].x < min_x) min_x = cells[i].x;
         if (cells[i].x > max_x) max_x = cells[i].x;
         if (cells[i].y < min_y) min_y = cells[i].y;
         if (cells[i].y > max_y) max_y = cells[i].y;
     }
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < active_grids; i++) {
         rotated[i].x = min_x + (max_y - min_y) - (cells[i].y - min_y);
         rotated[i].y = min_y + (cells[i].x - min_x);
 
@@ -376,13 +389,13 @@ void rotate() {
         if (target.is_border || (target.is_block && !target.in_play)) return;
     }
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < active_grids; i++) {
         board[cells[i].x][cells[i].y].sign = ' ';
         board[cells[i].x][cells[i].y].is_block = false;
         board[cells[i].x][cells[i].y].in_play = false;
         board[cells[i].x][cells[i].y].color = 0x0F;
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < active_grids; i++) {
         Grid *cell = &board[rotated[i].x][rotated[i].y];
         cell->sign = block_sign;
         cell->is_block = true;
@@ -394,11 +407,11 @@ void rotate() {
 
 void hard_drop() {
     while (1) {
-        Point cells[4];
+        Point cells[9];
         int found = 0;
 
-        for (int i = 0; i < width && found < 4; i++) {
-            for (int j = 0; j < height && found < 4; j++) {
+        for (int i = 0; i < width && found < active_grids; i++) {
+            for (int j = 0; j < height && found < active_grids; j++) {
                 if (board[i][j].in_play) {
                     cells[found].x = i;
                     cells[found].y = j;
@@ -407,7 +420,7 @@ void hard_drop() {
             }
         }
 
-        if (found != 4 || !can_move_block(cells, MOVE_DOWN)) break;
+        if (!can_move_block(cells, MOVE_DOWN)) break;
         move_block(MOVE_DOWN);
         give_points(HARD_DROP_POINTS); 
     }
@@ -464,7 +477,8 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
     while (!lost) {
         EFI_INPUT_KEY key;
         EFI_STATUS key_status = SystemTable->ConIn->ReadKeyStroke(SystemTable->ConIn, &key);
-    
+        
+
         if (key_status == EFI_SUCCESS) {
             if(key.ScanCode == SCAN_ESC) { return GAME_EXIT; }
             else if (key.ScanCode == SCAN_LEFT || key.UnicodeChar == u'a') { move_block(MOVE_LEFT); }
@@ -474,13 +488,13 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
             else if (key.UnicodeChar == u' ') hard_drop();
             redraw = true;
         }
-        
+
         if (++tick > ticks_diff) {
             tick = 0;
             move_block((Point){0, 1});
             redraw = true;
         }
-
+        
         if (redraw) {
             draw_board(SystemTable);
             can_go_down(SystemTable);        
@@ -878,20 +892,21 @@ void load_config_file() {
     config_file->SetPosition(config_file, 0);
 }
 
-void load_bloack(ImageHandle, SystemTable) {
+void load_bloack() {
     EFI_FILE_PROTOCOL *new_block = fopen(root, u"new_block.txt");
 
-    CHAR16 buffer[20];
+    char buffer[9];
+    UINTN size = 9;
+    new_block->Read(new_block, &size, buffer);
+
     int idx = 0;
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 4; j++) {
-            if (buffer[idx] == '\n')
-                idx++;
-            
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            loaded_block[j][i] = buffer[idx] == block_sign ? block_sign : ' ';
             idx++;
         }
     }
-
+    new_block->Close(new_block);
 }
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {

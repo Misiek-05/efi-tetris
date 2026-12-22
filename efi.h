@@ -72,7 +72,7 @@
 #define BLUE_RICKY 4
 #define RHODE_ISLAND 5
 #define CLEVELAND 6
-#define OWN_BLOCK_1 7
+#define OWN_BLOCK 7
  
 unsigned char block_sign = 'X';
 

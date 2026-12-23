@@ -16,6 +16,7 @@ UINT8 current_block;
 int active_grids = 4;
 
 // points
+UINT32 best_score = 0;
 UINT32 points = 0;
 UINT8 lvl = 1;
 
@@ -54,6 +55,44 @@ typedef struct
 
 Grid board[12][22];
 char loaded_block[3][3];
+
+UINT16 string_to_uint16(char* buffer, int idx) {
+    UINT16 number = 0;
+    UINT16 t = 1;
+    while(buffer[idx] != ' ') {
+        number += (buffer[idx] - 48) * t;
+        t *= 10;
+        idx--;
+    }
+
+    return number;
+}
+
+UINT32 string_to_uint32(char* buffer, int idx) {
+    UINT32 number = 0;
+    UINT32 t = 1;
+    while(buffer[idx] != ' ') {
+        number += (buffer[idx] - 48) * t;
+        t *= 10;
+        idx--;
+    }
+
+    return number;
+}
+
+void uint32_to_string(char* buffer, UINT32 number) {
+    for (int j = 0; j< 8; j++) {
+        buffer[j] = ' ';
+    }
+
+    int i = 7;
+    while(number > 0) {
+        int digit = number % 10;
+        buffer[i] = digit + 48;
+        i--;
+        number /= 10;
+    }
+}
 
 EFI_FILE_PROTOCOL *get_root(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
     EFI_GUID image_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
@@ -470,6 +509,7 @@ void print_points(EFI_SYSTEM_TABLE *SystemTable, UINT8 x, UINT8 y) {
     SystemTable->ConOut->OutputString(SystemTable->ConOut, str_to_print);
 }
 
+
 INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
     UINT8 tick = 0;
     BOOLEAN redraw = false;
@@ -508,14 +548,46 @@ INT8 game_loop(EFI_SYSTEM_TABLE *SystemTable) {
         SystemTable->BootServices->Stall(10000);
     }
 
+
+
     return GAME_ENDED;
+}
+
+BOOLEAN eligible_settings() {
+    return ((AMOUNT_OF_BLOCKS >= 7) && (ROW_DELETE_POINTS <= 100) && (HARD_DROP_POINTS <= 10) && (MOVE_DOWN_POINTS <= 1));
+}
+
+void best_score_calculation(EFI_SYSTEM_TABLE *SystemTable, UINT8 col, UINT8 row) {
+    EFI_FILE_PROTOCOL *best_score_file = fopen(root, u"best_score.txt");
+    char buffer[8];
+    UINTN size = 8;
+
+    best_score_file->Read(best_score_file, &size, buffer);
+    best_score = string_to_uint32(buffer, 7);
+
+    if (eligible_settings()) {
+        if (best_score < points) {
+            SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row);
+            SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_YELLOW);
+            SystemTable->ConOut->OutputString(SystemTable->ConOut, u"NEW BEST SCORE!!!");
+            SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
+
+            char buffer[8];
+            uint32_to_string(buffer, points);
+            best_score_file->SetPosition(best_score_file, 0);
+            best_score_file->Write(best_score_file, &size, buffer);
+            best_score_file->Flush(best_score_file);
+        }
+    }
+
+    best_score_file->Close(best_score_file);
 }
 
 void game_over_screen(EFI_SYSTEM_TABLE *SystemTable) {
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
     UINT8 col = colums / 2 - 8;
     UINT8 row = rows / 2 - 4;
-    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row - 2);
+    SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row - 3);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, u"GAME OVER");
     
     print_points(SystemTable, col, row);
@@ -526,6 +598,8 @@ void game_over_screen(EFI_SYSTEM_TABLE *SystemTable) {
 
     SystemTable->ConOut->SetCursorPosition(SystemTable->ConOut, col, row + 4);
     SystemTable->ConOut->OutputString(SystemTable->ConOut, u"Go to Menu? - click 'esc'");
+
+    best_score_calculation(SystemTable, col, row - 1);
 }
 
 
@@ -614,7 +688,7 @@ void print_menu_option(EFI_SYSTEM_TABLE *SystemTable, int current_option) {
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
 
-void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
+void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable, int option) {
     SystemTable->ConOut->ClearScreen(SystemTable->ConOut);
 
     UINTN current_col = colums / 2 - 18;
@@ -627,7 +701,7 @@ void print_menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
     draw_letter(SystemTable, current_col + 24, current_row, letter_I, EFI_BACKGROUND_BLUE);
     draw_letter(SystemTable, current_col + 30, current_row, letter_S, EFI_BACKGROUND_MAGENTA);
 
-    print_menu_option(SystemTable, 0);
+    print_menu_option(SystemTable, option);
 
     SystemTable->ConOut->SetAttribute(SystemTable->ConOut, EFI_WHITE);
 }
@@ -804,7 +878,7 @@ void config_screen(EFI_SYSTEM_TABLE *SystemTable) {
 }
 
 void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
-    print_menu_screen(SystemTable);
+    print_menu_screen(SystemTable, 0);
     int option = 0;
 
     BOOLEAN efi_exit = false;
@@ -825,14 +899,14 @@ void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
                 switch (option)
                 {
                 case 0:
-                    game_screen(SystemTable); print_menu_screen(SystemTable);
+                    game_screen(SystemTable); print_menu_screen(SystemTable, option);
                     break;
 
                 case 1:
                     break;
 
                 case 2:
-                    config_screen(SystemTable); print_menu_screen(SystemTable);
+                    config_screen(SystemTable); print_menu_screen(SystemTable, option);
                     break;
                     
                 default:
@@ -851,19 +925,6 @@ void menu_screen(EFI_SYSTEM_TABLE *SystemTable) {
 
 }
 
-UINT16 string_to_uint16(char* buffer) {
-    int i = 23;
-    UINT16 number = 0;
-    UINT16 t = 1;
-    while(buffer[i] != ' ') {
-        number += (buffer[i] - 48) * t;
-        t *= 10;
-        i --;
-    }
-
-    return number;
-}
-
 void load_config_file() {
     config_file = fopen(root, u"config.txt");
 
@@ -871,22 +932,22 @@ void load_config_file() {
     UINTN size = 25;
     
     config_file->Read(config_file, &size, buffer);
-    UINT16 amount_of_blocks_check = string_to_uint16(buffer);
+    UINT16 amount_of_blocks_check = string_to_uint16(buffer, 23);
     if (amount_of_blocks_check > 8) {
         amount_of_blocks_check = 8;
     }
     AMOUNT_OF_BLOCKS = amount_of_blocks_check;
 
     config_file->Read(config_file, &size, buffer);
-    UINT16 row_delete_points_check = string_to_uint16(buffer);
+    UINT16 row_delete_points_check = string_to_uint16(buffer, 23);
     ROW_DELETE_POINTS = row_delete_points_check;
 
     config_file->Read(config_file, &size, buffer);
-    UINT16 hard_drop_points_check = string_to_uint16(buffer);
+    UINT16 hard_drop_points_check = string_to_uint16(buffer, 23);
     HARD_DROP_POINTS = hard_drop_points_check;
 
     config_file->Read(config_file, &size, buffer);
-    UINT16 move_down_points_check = string_to_uint16(buffer);
+    UINT16 move_down_points_check = string_to_uint16(buffer, 23);
     MOVE_DOWN_POINTS = move_down_points_check;
 
     config_file->SetPosition(config_file, 0);

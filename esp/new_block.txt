@@ -1,3 +1,2 @@
-XXXXXXXXX
+XX XX        
 
-Program takes next 9 blocks 
